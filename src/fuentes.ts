@@ -179,3 +179,59 @@ export const SalidaAvisos = z.looseObject({
   datos: z.looseObject({ obtenido_en: z.string().nullable() }),
 });
 export type SalidaAvisos = z.infer<typeof SalidaAvisos>;
+
+// ---------- Avisos: dos consultas independientes ----------
+
+/** `--tipo` de avisos-pe → parte de `avisos` que llena. */
+const PARTES = { meteorologico: "meteorologicos", quebradas: "quebradas" } as const;
+
+/** `faltan`: partes que no se pudieron consultar; su campo es null y no significa "sin avisos". */
+const Avisos = SalidaAvisos.extend({
+  resumen: SalidaAvisos.shape.resumen.extend({ avisos: z.number().nullable() }),
+  meteorologicos: SalidaAvisos.shape.meteorologicos.nullable(),
+  faltan: z.array(z.enum(PARTES)),
+});
+export type Avisos = z.infer<typeof Avisos>;
+
+/**
+ * Avisos meteorológicos y de quebradas por separado: son páginas distintas del SENAMHI, y si una
+ * cambia o se cae no debe ocultar lo que dice la otra. `error` es el de la parte que falló.
+ */
+export async function consultarAvisos(
+  args: string[],
+): Promise<{ avisos: Avisos | null; error: ErrorFuente | null }> {
+  const pedir = (tipo: keyof typeof PARTES) =>
+    ejecutar("avisos", ["punto", ...args, "--tipo", tipo], SalidaAvisos);
+  const [rm, rq] = await Promise.all([pedir("meteorologico"), pedir("quebradas")]);
+  const m = rm.ok ? rm.data : null;
+  const q = rq.ok ? rq.data : null;
+  const error = !rm.ok ? rm.error : !rq.ok ? rq.error : null;
+  const base = m ?? q;
+  if (!base) return { avisos: null, error };
+
+  const maximo = (k: "nivel_maximo_en_curso" | "nivel_maximo_proximo") =>
+    Math.max(m?.resumen[k] ?? 0, q?.resumen[k] ?? 0) || null;
+  const meteorologicos = m?.meteorologicos ?? null;
+  const quebradas = q?.quebradas ?? null;
+  return {
+    error,
+    avisos: {
+      ...base,
+      consulta: { ...base.consulta, tipo: "todos" },
+      resumen: {
+        nivel_maximo_en_curso: maximo("nivel_maximo_en_curso"),
+        nivel_maximo_proximo: maximo("nivel_maximo_proximo"),
+        avisos: meteorologicos && q ? meteorologicos.length + (quebradas ? 1 : 0) : null,
+      },
+      meteorologicos,
+      quebradas,
+      no_evaluables: m?.no_evaluables ?? [],
+      // La consulta más antigua de las dos (ISO UTC: el orden alfabético es el cronológico).
+      datos: {
+        ...base.datos,
+        obtenido_en: [m, q].flatMap((x) => x?.datos.obtenido_en ?? []).sort()[0] ?? null,
+      },
+      faltan: [...(m ? [] : [PARTES.meteorologico]), ...(q ? [] : [PARTES.quebradas])],
+    },
+  };
+}

@@ -50,10 +50,12 @@ Fuentes: SENAMHI e INGEMMET. No es una orden de evacuación: ante una emergencia
 | `cruces[]` | `{ tipo, descripcion, aviso, zonas[] }` (ver abajo) |
 | `mensaje` | Texto corto en orden de importancia: coincidencias, lluvias y huaicos, zonas de peligro cercanas, los demás avisos en una línea, fuentes y aviso general |
 | `peligros` | Salida completa de `peligros-pe cerca`, o `null` |
-| `avisos` | Salida completa de `avisos-pe punto`, o `null` |
+| `avisos` | Salida completa de `avisos-pe punto` más `faltan`, o `null` |
 | `fuentes` | `{ peligros, avisos }`: `{ ok }` o `{ ok: false, error: { code, message, hint } }` |
 
 **Si una fuente falla**, la respuesta sigue siendo útil pero explícita: su campo es `null` (nunca `[]`), `completo` es `false` y el `mensaje` dice que no se puede afirmar que no haya avisos. Si fallan ambas, el error es `FUENTES_NO_DISPONIBLES`.
+
+Los avisos meteorológicos y el de quebradas se consultan por separado (son páginas distintas del SENAMHI). Si solo falla una parte, `avisos` trae la otra, `avisos.faltan` dice cuál no se pudo consultar (`meteorologicos` o `quebradas`; su campo es `null`) y `fuentes.avisos.ok` y `completo` son `false`. En ese caso los niveles máximos de `resumen` solo cubren la parte que respondió.
 
 ### Cruces
 

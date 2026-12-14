@@ -5,7 +5,7 @@
     "": {
       "name": "@osrcmap/riesgo-punto",
       "dependencies": {
-        "@osrcmap/avisos-pe": "^0.1.1",
+        "@osrcmap/avisos-pe": "^0.1.2",
         "@osrcmap/peligros-pe": "^0.1.3",
       },
       "devDependencies": {
@@ -36,7 +36,7 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.15", "", { "os": "win32", "cpu": "x64" }, "sha512-yAzh4UqEImV6Hcy0zjUqNfJAsUhoD64FBQCdTG8Md/Z2wQeVP/ZmJ3XRYAs1g8J9fjTFyl2fCtc5FB5til47+g=="],
 
-    "@osrcmap/avisos-pe": ["@osrcmap/avisos-pe@0.1.1", "", { "bin": { "avisos-pe": "dist/cli.js" } }, "sha512-0bt/os48G4QvKF2HN7FP6DBEd1V/UwYAan85wTNCnMWCpAHKNXDqJKXyX0MeargcrsPHfdYsiqht5TlFP+Orig=="],
+    "@osrcmap/avisos-pe": ["@osrcmap/avisos-pe@0.1.2", "", { "bin": { "avisos-pe": "dist/cli.js" } }, "sha512-lPGhhZBKCGqJ7oK0syHxSH/f6nHa+99tSquFyKytmHIZVTZxkwMPH9voNbMKbjfzaPaWA7pBLaPx5SeIU02fbg=="],
 
     "@osrcmap/peligros-pe": ["@osrcmap/peligros-pe@0.1.3", "", { "bin": { "peligros-pe": "dist/cli.js" } }, "sha512-PBbK8a+Ik490SAkvPOXo6NRHx7yV+PH90fkztoEQI7RUi+ncSQ2mRYLdDNp83SXHr+MLh9LCV181oHQho+IVZg=="],
 

@@ -1,5 +1,5 @@
 // Cruces entre fuentes y mensaje corto. Solo hechos con su fuente: no se crean niveles ni alertas propias.
-import type { ErrorFuente, SalidaAvisos, SalidaPeligros } from "./fuentes.js";
+import type { Avisos, ErrorFuente, SalidaAvisos, SalidaPeligros } from "./fuentes.js";
 
 /** Avisos meteorológicos de lluvia (por su título oficial). */
 export const ES_LLUVIA = /PRECIPITACI|LLUVIA|GRANIZO|NEVADA|TORMENTA|CHUBASCO/i;
@@ -32,7 +32,7 @@ export type Cruce = {
   zonas: ReturnType<typeof zonaBreve>[];
 };
 
-export function cruces(p: SalidaPeligros | null, a: SalidaAvisos | null): Cruce[] {
+export function cruces(p: SalidaPeligros | null, a: Avisos | null): Cruce[] {
   if (!p || !a) return [];
   const out: Cruce[] = [];
 
@@ -50,7 +50,7 @@ export function cruces(p: SalidaPeligros | null, a: SalidaAvisos | null): Cruce[
   const activables = p.zonas_criticas.filter((z) =>
     z.categorias.some((c) => ACTIVABLES_POR_LLUVIA.includes(c)),
   );
-  for (const m of a.meteorologicos) {
+  for (const m of a.meteorologicos ?? []) {
     if (!ES_LLUVIA.test(m.titulo) || !activables.length) continue;
     const dias = m.dias.map((d) => `${d.color} el ${ddmm(d.fecha)}`).join(", ");
     out.push({
@@ -123,7 +123,7 @@ export function mensaje(o: {
   radio: number;
   momento: string | null;
   peligros: SalidaPeligros | null;
-  avisos: SalidaAvisos | null;
+  avisos: Avisos | null;
   errores: Partial<Record<"peligros" | "avisos", ErrorFuente>>;
   cruces: Cruce[];
 }): string {
@@ -151,7 +151,7 @@ export function mensaje(o: {
       const rec = q.zonas.find((z) => z.recomendacion)?.recomendacion;
       if (rec) lluvias.push(`Recomendación del SENAMHI: ${rec}`);
     }
-    const deLluvia = o.avisos.meteorologicos.filter((m) => ES_LLUVIA.test(m.titulo));
+    const deLluvia = (o.avisos.meteorologicos ?? []).filter((m) => ES_LLUVIA.test(m.titulo));
     for (const m of deLluvia.slice(0, 3)) {
       lluvias.push(`Aviso N° ${m.numero}: ${oracion(m.titulo)}.`);
       const dias = diasVigentes(m);
@@ -162,7 +162,14 @@ export function mensaje(o: {
       }
     }
     if (deLluvia.length > 3) lluvias.push(`Y ${deLluvia.length - 3} avisos de lluvia más.`);
-    if (!q && !deLluvia.length) {
+    if (o.avisos.faltan.length) {
+      const que = o.avisos.faltan.includes("quebradas")
+        ? "el aviso de activación de quebradas"
+        : "los avisos de lluvia";
+      lluvias.push(
+        `⚠️ No pude consultar ${que} del SENAMHI: no se puede afirmar que no haya. Revisa senamhi.gob.pe.`,
+      );
+    } else if (!q && !deLluvia.length) {
       lluvias.push(
         "Por ahora el SENAMHI no tiene avisos de lluvia ni de activación de quebradas para este lugar.",
       );

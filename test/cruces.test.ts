@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { cruces, mensaje } from "../src/cruces.js";
-import { SalidaAvisos, SalidaPeligros } from "../src/fuentes.js";
+import { type Avisos, SalidaAvisos, SalidaPeligros } from "../src/fuentes.js";
 
 // Salidas reales de peligros-pe 0.1.3 y avisos-pe 0.1.1 (17/10/2026, momento 10:00 en Lima).
 const fx = async (n: string) => JSON.parse(await Bun.file(`${import.meta.dir}/fixtures/${n}.json`).text());
 const caso = async (lugar: string) => ({
   p: SalidaPeligros.parse(await fx(`peligros-${lugar}`)),
-  a: SalidaAvisos.parse(await fx(`avisos-${lugar}`)),
+  a: { ...SalidaAvisos.parse(await fx(`avisos-${lugar}`)), faltan: [] as Avisos["faltan"] },
 });
 
 describe("cruces", () => {
