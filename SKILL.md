@@ -20,7 +20,7 @@ description: Para una ubicación en el Perú, reúne en una respuesta las zonas 
 
 - Si hay `cruces`, empieza por ellos: son coincidencias entre un aviso oficial y una zona crítica cercana.
 - Cita fuentes y fechas (`avisos.datos.obtenido_en`, `peligros.datos.fecha_captura`).
-- Si `completo` es `false`, di qué fuente no respondió (`fuentes.*.error`) y que **no** se puede afirmar que no haya avisos o zonas.
+- Si `completo` es `false`, di qué fuente no respondió (`fuentes.*.error`, y `avisos.faltan` si solo falló una parte del SENAMHI) y que **no** se puede afirmar que no haya avisos o zonas.
 - **Nunca** digas que un lugar "está a salvo". **Nunca** des órdenes de evacuación ni inventes niveles. Remite a INDECI, SENAMHI y la municipalidad.
 
 ## Errores

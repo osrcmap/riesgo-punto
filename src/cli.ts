@@ -8,7 +8,7 @@ import { emitNextSteps, type NextStep } from "./agent/next-steps.js";
 import { AVISO_GENERAL, cruces, ES_LLUVIA, mensaje } from "./cruces.js";
 import { ERRORES, exitCode, fallo } from "./errores.js";
 import { AppError } from "./foundation/error-map.js";
-import { type ErrorFuente, ejecutar, type Fuente, SalidaAvisos, SalidaPeligros } from "./fuentes.js";
+import { consultarAvisos, type ErrorFuente, ejecutar, type Fuente, SalidaPeligros } from "./fuentes.js";
 
 const enPeru = (lon: number, lat: number) => lon >= -81.5 && lon <= -68.5 && lat >= -18.5 && lat <= 0.1;
 const aNumero = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v);
@@ -43,7 +43,7 @@ const DESCRIPCIONES: Record<Comando, string> = {
   doctor: "Revisa que peligros-pe y avisos-pe estén instalados y sanos (corre sus doctor).",
 };
 const SALIDA_CONSULTAR =
-  "{ ok, completo, consulta, resumen, cruces: { tipo, descripcion, aviso, zonas[] }[], mensaje: string, peligros: <salida de peligros-pe cerca> | null, avisos: <salida de avisos-pe punto> | null, fuentes: { peligros, avisos }: { ok, error? }, aviso }";
+  "{ ok, completo, consulta, resumen, cruces: { tipo, descripcion, aviso, zonas[] }[], mensaje: string, peligros: <salida de peligros-pe cerca> | null, avisos: <salida de avisos-pe punto> + { meteorologicos: [] | null, faltan: ('meteorologicos' | 'quebradas')[] } | null, fuentes: { peligros, avisos }: { ok, error? }, aviso }";
 
 function leerParams(v: string | undefined): Record<string, unknown> {
   if (!v) return {};
@@ -75,36 +75,30 @@ type Resultado = { valor: unknown; pasos?: NextStep[]; humano?: () => void; fall
 async function cmdConsultar(e: z.infer<typeof ENTRADAS.consultar>): Promise<Resultado> {
   if (!enPeru(e.lon, e.lat)) throw fallo("FUERA_DE_COBERTURA", `(${e.lat}, ${e.lon}) está fuera del Perú.`);
   const coords = ["--lat", String(e.lat), "--lon", String(e.lon)];
-  const [rp, ra] = await Promise.all([
+  const [rp, { avisos, error: errorAvisos }] = await Promise.all([
     ejecutar("peligros", ["cerca", ...coords, "--radio", String(e.radio)], SalidaPeligros),
-    ejecutar(
-      "avisos",
-      [
-        "punto",
-        ...coords,
-        ...(e.momento ? ["--momento", e.momento] : []),
-        ...(e["sin-cache"] ? ["--sin-cache"] : []),
-      ],
-      SalidaAvisos,
-    ),
+    consultarAvisos([
+      ...coords,
+      ...(e.momento ? ["--momento", e.momento] : []),
+      ...(e["sin-cache"] ? ["--sin-cache"] : []),
+    ]),
   ]);
-  if (!rp.ok && !ra.ok) {
+  if (!rp.ok && !avisos) {
     throw fallo(
       "FUENTES_NO_DISPONIBLES",
-      `peligros-pe: ${rp.error.code} (${rp.error.message}); avisos-pe: ${ra.error.code} (${ra.error.message})`,
+      `peligros-pe: ${rp.error.code} (${rp.error.message}); avisos-pe: ${errorAvisos?.code} (${errorAvisos?.message})`,
     );
   }
   const peligros = rp.ok ? rp.data : null;
-  const avisos = ra.ok ? ra.data : null;
   const errores: Partial<Record<Fuente, ErrorFuente>> = {};
   if (!rp.ok) errores.peligros = rp.error;
-  if (!ra.ok) errores.avisos = ra.error;
+  if (errorAvisos) errores.avisos = errorAvisos;
   const cs = cruces(peligros, avisos);
   const momento = avisos?.consulta.momento ?? e.momento ?? null;
 
   const valor = {
     ok: true,
-    completo: rp.ok && ra.ok,
+    completo: rp.ok && !errorAvisos,
     consulta: { lat: e.lat, lon: e.lon, radio_m: e.radio, momento },
     resumen: {
       cruces: cs.length,
@@ -114,9 +108,9 @@ async function cmdConsultar(e: z.infer<typeof ENTRADAS.consultar>): Promise<Resu
       avisos: avisos?.resumen.avisos ?? null,
       nivel_maximo_en_curso: avisos?.resumen.nivel_maximo_en_curso ?? null,
       nivel_maximo_proximo: avisos?.resumen.nivel_maximo_proximo ?? null,
-      activacion_quebradas: avisos ? Boolean(avisos.quebradas) : null,
+      activacion_quebradas: avisos && !avisos.faltan.includes("quebradas") ? Boolean(avisos.quebradas) : null,
       // Los avisos de lluvia son los que activan huaicos: el bot avisa de estos (y de cualquier nivel rojo).
-      avisos_de_lluvia: avisos
+      avisos_de_lluvia: avisos?.meteorologicos
         ? avisos.meteorologicos
             .filter((m) => ES_LLUVIA.test(m.titulo))
             .map((m) => ({ numero: m.numero, anio: m.anio }))
@@ -137,12 +131,12 @@ async function cmdConsultar(e: z.infer<typeof ENTRADAS.consultar>): Promise<Resu
     avisos,
     fuentes: {
       peligros: rp.ok ? { ok: true } : { ok: false, error: rp.error },
-      avisos: ra.ok ? { ok: true } : { ok: false, error: ra.error },
+      avisos: errorAvisos ? { ok: false, error: errorAvisos } : { ok: true },
     },
     aviso: AVISO_GENERAL,
   };
   const pasos: NextStep[] = [];
-  if (!ra.ok)
+  if (errorAvisos)
     pasos.push({ command: "riesgo-punto doctor", description: "Ver por qué no respondió avisos-pe" });
   for (const m of avisos?.meteorologicos ?? []) {
     pasos.push({
